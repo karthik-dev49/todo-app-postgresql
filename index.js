@@ -1,67 +1,43 @@
+
 const express = require("express");
 const cors = require("cors");
-const { Pool } = require("pg");
+const USE_DB = "memory"; // <-- MUST be memory
+
+console.log("🚀 SERVER DB MODE:", USE_DB);
+
+const db =
+  USE_DB === "postgres"
+    ? require("./db/postgresDb")
+    : require("./db/memoryDb");
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// DATABASE CONNECTION
-const pool = new Pool({
-  user: "postgres",
-  host: "localhost",
-  database: "todo_db",
-  password: "karthik",
-  port: 5432,
-});
+
 
 // TEST API
 app.get("/", (req, res) => {
   res.send("Server is running");
 });
-// ADD A TODO
+// ADD TODO
 app.post("/todos", async (req, res) => {
-  try {
-    const { title } = req.body;
-
-    const result = await pool.query(
-      "INSERT INTO todos (title) VALUES ($1) RETURNING *",
-      [title]
-    );
-
-    res.json(result.rows[0]);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server Error");
-  }
+  const todo = await db.addTodo(req.body.title);
+  res.json(todo);
 });
-// GET ALL TODOS
+
+// GET TODOS
 app.get("/todos", async (req, res) => {
-  try {
-    const result = await pool.query(
-      "SELECT * FROM todos ORDER BY id DESC"
-    );
-
-    res.json(result.rows);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server Error");
-  }
+  const todos = await db.getTodos();
+  res.json(todos);
 });
-// DELETE A TODO
+
+// DELETE TODO
 app.delete("/todos/:id", async (req, res) => {
-  try {
-    await pool.query(
-      "DELETE FROM todos WHERE id = $1",
-      [req.params.id]
-    );
-
-    res.json({ message: "Todo deleted" });
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server Error");
-  }
+  await db.deleteTodo(req.params.id);
+  res.json({ message: "Deleted" });
 });
+
 
 app.listen(5000, () => {
   console.log("Server running on port 5000");
